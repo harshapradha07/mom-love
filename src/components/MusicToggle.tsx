@@ -7,18 +7,34 @@ export function MusicToggle() {
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
-    const a = new Audio(SRC);
-    a.loop = true;
-    a.volume = 0.4;
+    let a = (window as any).__momMusic as HTMLAudioElement | undefined;
+    if (!a) {
+      a = new Audio(SRC);
+      a.loop = true;
+      a.volume = 0.35;
+      (window as any).__momMusic = a;
+    }
     audioRef.current = a;
-    return () => { a.pause(); };
+    setPlaying(!a.paused);
+
+    // Try autoplay
+    a.play().then(() => setPlaying(true)).catch(() => {
+      // Browser blocked it — start on first user interaction
+      const start = () => {
+        a!.play().then(() => setPlaying(true)).catch(() => {});
+        window.removeEventListener("pointerdown", start);
+        window.removeEventListener("keydown", start);
+      };
+      window.addEventListener("pointerdown", start, { once: true });
+      window.addEventListener("keydown", start, { once: true });
+    });
   }, []);
 
   const toggle = () => {
     const a = audioRef.current;
     if (!a) return;
-    if (playing) { a.pause(); setPlaying(false); }
-    else { a.play().then(() => setPlaying(true)).catch(() => {}); }
+    if (a.paused) a.play().then(() => setPlaying(true)).catch(() => {});
+    else { a.pause(); setPlaying(false); }
   };
 
   return (
